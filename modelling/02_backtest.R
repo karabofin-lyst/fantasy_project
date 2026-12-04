@@ -91,3 +91,36 @@ p <- ggplot(by_gw, aes(test_gw, mae, colour = model)) +
 ggsave("output/backtest_mae_by_gw.png", p, width = 8, height = 5, dpi = 150)
 
 print(overall); print(coverage); print(gain_summary)
+
+paired_gain <- function(base, alt) {
+  g <- preds |>
+    mutate(gain = abs(.data[[base]] - actual_points) -
+             abs(.data[[alt]]  - actual_points)) |>
+    group_by(player_id) |>
+    summarise(s = sum(gain), n = n(), .groups = "drop")
+  set.seed(42)
+  b <- replicate(2000, {
+    i <- sample(nrow(g), replace = TRUE)
+    sum(g$s[i]) / sum(g$n[i])
+  })
+  data.frame(comparison = paste(alt, "vs", base),
+             mae_gain = sum(g$s) / sum(g$n),
+             ci_low  = unname(quantile(b, 0.025)),
+             ci_high = unname(quantile(b, 0.975)))
+}
+
+bind_rows(
+  paired_gain("pred_recent", "pred_full"),
+  paired_gain("pred_one",    "pred_full"),
+  paired_gain("pred_recent", "pred_one")
+)
+
+rank_check <- long |>
+  filter(model != "Training mean") |>
+  group_by(model, test_gw) |>
+  summarise(spearman = cor(pred, actual_points, method = "spearman"),
+            top20_actual = mean(actual_points[order(-pred)][1:20]),
+            .groups = "drop") |>
+  group_by(model) |>
+  summarise(across(c(spearman, top20_actual), mean))
+print(rank_check)
