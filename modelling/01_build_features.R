@@ -32,16 +32,20 @@ per90 <- function(events, minutes) {
   90 * sum(events) / exposure
 }
 
-features <- weekly |>
-  arrange(player_id, gameweek) |>
-  group_by(player_id) |>
-  mutate(
-    history_gw_3 = prior_3gw(gameweek, length),
-    points_avg_3gw = prior_3gw(gameweek, \(i) mean(actual_points[i])),
-    minutes_avg_3gw = prior_3gw(gameweek, \(i) mean(minutes[i])),
-    xg_per90_3gw = prior_3gw(gameweek, \(i) per90(xg[i], minutes[i])),
-    xa_per90_3gw = prior_3gw(gameweek, \(i) per90(xa[i], minutes[i]))
-  ) |>
-  ungroup() |>
-  select(player_id, gameweek, actual_points, history_gw_3,
-         points_avg_3gw, minutes_avg_3gw, xg_per90_3gw, xa_per90_3gw)
+build_features <- function(weekly) {
+  weekly |>
+    arrange(player_id, gameweek) |>
+    group_by(player_id) |>
+    mutate(
+      history_gw_3    = prior_3gw(gameweek, length),
+      points_avg_3gw  = prior_3gw(gameweek, \(i) mean(actual_points[i])),
+      minutes_avg_3gw = prior_3gw(gameweek, \(i) mean(minutes[i])),
+      xg_per90_3gw    = prior_3gw(gameweek, \(i) per90(xg[i], minutes[i])),
+      xa_per90_3gw    = prior_3gw(gameweek, \(i) per90(xa[i], minutes[i]))
+    ) |>
+    ungroup() |>
+    select(player_id, gameweek, actual_points, history_gw_3,
+           points_avg_3gw, minutes_avg_3gw, xg_per90_3gw, xa_per90_3gw)
+}
+
+features <- build_features(weekly)
