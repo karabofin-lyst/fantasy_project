@@ -48,4 +48,30 @@ build_features <- function(weekly) {
            points_avg_3gw, minutes_avg_3gw, xg_per90_3gw, xa_per90_3gw)
 }
 
-features <- build_features(weekly)
+player_info <- DBI::dbGetQuery(con,
+                               "SELECT player_id, team_id, element_type FROM public.players") |>
+  mutate(position = factor(element_type, levels = 1:4,
+                           labels = c("GK", "DEF", "MID", "FWD"))) |>
+  select(player_id, team_id, position)
+
+team_context <- DBI::dbGetQuery(con, "
+  SELECT team_id, gameweek,
+         count(*)::int         AS n_fixtures,
+         avg(is_home)::float   AS home_share,
+         avg(fdr)::float       AS avg_fdr
+  FROM (
+    SELECT team_h AS team_id, gameweek, 1 AS is_home, team_h_difficulty AS fdr
+    FROM public.fixtures WHERE gameweek IS NOT NULL
+    UNION ALL
+    SELECT team_a, gameweek, 0, team_a_difficulty
+    FROM public.fixtures WHERE gameweek IS NOT NULL
+  ) f
+  GROUP BY team_id, gameweek")
+
+add_context <- function(df) {
+  df |>
+    left_join(player_info,  by = "player_id") |>
+    left_join(team_context, by = c("team_id", "gameweek"))
+}
+
+features <- add_context(build_features(weekly))

@@ -10,18 +10,22 @@ predictors <- c("points_avg_3gw", "minutes_avg_3gw",
 f_full <- reformulate(predictors, response = "actual_points")
 f_one  <- actual_points ~ points_avg_3gw
 
+ctx_predictors <- c(predictors, "position", "home_share", "avg_fdr")
+f_ctx <- reformulate(ctx_predictors, response = "actual_points")
+
 # Same rows for every model: complete cases only
 eligible <- features |>
-  filter(if_all(all_of(c("actual_points", predictors)), \(x) !is.na(x)))
+  filter(if_all(all_of(c("actual_points", ctx_predictors)), \(x) !is.na(x)))
 
 first_test_gw <- 6L
 test_gws <- first_test_gw:max(eligible$gameweek)
 
 run_fold <- function(gw) {
-  train <- filter(eligible, gameweek < gw)   # outcomes known before gw
+  train <- filter(eligible, gameweek < gw)
   test  <- filter(eligible, gameweek == gw)
   fit_full <- lm(f_full, data = train)
   fit_one  <- lm(f_one,  data = train)
+  fit_ctx  <- lm(f_ctx,  data = train)
   test |>
     mutate(
       test_gw     = gw,
@@ -29,18 +33,21 @@ run_fold <- function(gw) {
       pred_mean   = mean(train$actual_points),
       pred_recent = points_avg_3gw,
       pred_one    = predict(fit_one,  newdata = test),
-      pred_full   = predict(fit_full, newdata = test)
+      pred_full   = predict(fit_full, newdata = test),
+      pred_ctx    = predict(fit_ctx,  newdata = test)
     ) |>
     select(player_id, test_gw, n_train, actual_points, starts_with("pred_"))
 }
 
 preds <- bind_rows(lapply(test_gws, run_fold))
+stopifnot("pred_ctx" %in% names(preds))
 
 model_labels <- c(
   pred_mean   = "Training mean",
   pred_recent = "Last-3-GW average",
   pred_one    = "Regression: avg only",
-  pred_full   = "Regression: full"
+  pred_full   = "Regression: full",
+  pred_ctx    = "Regression: + position & fixture"
 )
 
 long <- preds |>
@@ -124,3 +131,14 @@ rank_check <- long |>
   group_by(model) |>
   summarise(across(c(spearman, top20_actual), mean))
 print(rank_check)
+paired_gain("pred_full", "pred_ctx")
+
+bt <- preds |>
+  select(player_id, target_gameweek = test_gw, actual_points,
+         pred_recent, pred_one, pred_full, pred_ctx) |>
+  pivot_longer(starts_with("pred_"), names_to = "model_version",
+               values_to = "expected_points") |>
+  mutate(player_id = as.integer(player_id),
+         target_gameweek = as.integer(target_gameweek))
+DBI::dbWriteTable(con, DBI::Id(schema = "public", table = "backtest_predictions"),
+                  bt, overwrite = TRUE)
