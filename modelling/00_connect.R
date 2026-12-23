@@ -1,7 +1,7 @@
 library(DBI)
 library(RPostgres)
 
-readRenviron("/Users/karabokupane/Documents/FPL project/fpl_model/.env")
+readRenviron("~/Documents/FPL project/fpl_model/.env")
 
 con <- dbConnect(
   Postgres(),

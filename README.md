@@ -14,6 +14,7 @@ In a retrospective replay of 2026/27 Gameweeks 6–16, the position-and-fixture 
 | Forecast the next GW | `modelling/03_predict_next_gw.R` | Fits both regression models and writes versioned forecasts to PostgreSQL. |
 | Select a squad | `optimise_squad.py` | Reads forecasts and player details from `v_forecast` and selects a squad, starting XI and captain. |
 | Replay squad selection | `backtest_optimiser.py` | Selects squads from historical forecasts and compares their realised points. |
+| Plot results | modelling/04_plot_results.R | Draws the per-gameweek replay chart from the exported CSV. |
 
 ## Results
 
@@ -42,6 +43,8 @@ The optimiser selects a fresh 15-player squad each week under a £100m budget, w
 | Full regression | 46.55 |
 | Last-three-GW average | 45.64 |
 | Random-score baseline (30 solves per GW) | 27.83 |
+
+![Realised points per gameweek by strategy](images/fpl-results.png)
 
 The position-and-fixture model beat the full regression in 8 of 11 gameweeks, by 9.55 points per week on average. The approximate paired 95% interval was −0.05 to +19.14 points per week. This is a promising result for squad selection, not a firm estimate of future gains.
 
